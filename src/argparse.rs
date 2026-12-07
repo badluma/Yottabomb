@@ -17,7 +17,7 @@ pub struct Args {
     #[arg(short, long, default_value_t = 100)]
     pub files: usize,
 
-    /// Amount of bytes to write to each file (1 Megabyte = 1000 Bytes)
+    /// Amount of bytes to write to each file (1 Megabyte = 1000000 Bytes)
     #[arg(short, long, default_value_t = 1000000)]
     pub bytes: usize,
 
