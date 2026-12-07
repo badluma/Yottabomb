@@ -42,8 +42,8 @@ The program comes with 7 total arguments and options:
 - `-h/--help`: Show all options and arguments.
 - `-V/--version`: Show the currently installed version of the program.
 
-An example for creating a file which has an uncompressed size of approximately the entire internet (10YB)
+An example for creating a file which has an uncompressed size of 1 Billion Gigabytes:
 
 ```bash
-yottabomb -l 9 -f 10 -b 10000000 ./bomb
+yottabomb -l 7 -f 10 -b 10000000 ./bomb
 ```
