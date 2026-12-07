@@ -2,6 +2,12 @@
 name = "yottabomb"
 version = "1.0.0"
 edition = "2024"
+description = "A fully customizable zip bomb creator written in Rust that can fill any hard drive up easily."
+license = "MIT"
+readme = "README.md"
+repository = "https://github.com/badluma/yottabomb"
+keywords = ["zip", "zip-bomb", "cli", "security"]
+categories = ["command-line-utilities"]
 
 [dependencies]
 clap = { version = "4.6.10", features = ["derive"] }
