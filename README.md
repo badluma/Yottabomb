@@ -28,6 +28,8 @@ cd yottabomb
 cargo build --release
 ```
 
+Alternatively, you can download a prebuilt binary for your platform from the [releases page](https://github.com/badluma/yottabomb/releases/latest).
+
 ## Usage
 
 The program comes with 7 total arguments and options:
@@ -47,3 +49,5 @@ An example for creating a file which has an uncompressed size of 1 Billion Gigab
 ```bash
 yottabomb -l 7 -f 10 -b 10000000 ./bomb
 ```
+
+> Note that you have to extract the bomb recursively to get the full size.
