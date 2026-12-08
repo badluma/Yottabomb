@@ -1,0 +1,153 @@
+name: Publish
+
+# Fires when you push a version tag, e.g. `git tag v1.0.1 && git push --tags`.
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+env:
+  BIN: yottabomb
+
+jobs:
+  crates-io:
+    name: Publish to crates.io
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo publish --token ${{ secrets.CARGO_REGISTRY_TOKEN }}
+
+  build:
+    name: Build ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest,  target: x86_64-unknown-linux-gnu,  ext: "" }
+          - { os: ubuntu-latest,  target: aarch64-unknown-linux-gnu, ext: "" }
+          - { os: macos-latest,   target: x86_64-apple-darwin,       ext: "" }
+          - { os: macos-latest,   target: aarch64-apple-darwin,      ext: "" }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc,    ext: ".exe" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Install aarch64 linker
+        if: matrix.target == 'aarch64-unknown-linux-gnu'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-aarch64-linux-gnu
+          echo "CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc" >> "$GITHUB_ENV"
+      - run: cargo build --release --target ${{ matrix.target }}
+      - name: Package
+        shell: bash
+        run: |
+          name="${BIN}-${{ github.ref_name }}-${{ matrix.target }}"
+          cp "target/${{ matrix.target }}/release/${BIN}${{ matrix.ext }}" "${BIN}${{ matrix.ext }}"
+          if [ -n "${{ matrix.ext }}" ]; then
+            7z a "${name}.zip" "${BIN}${{ matrix.ext }}"
+          else
+            tar czf "${name}.tar.gz" "${BIN}"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: |
+            *.tar.gz
+            *.zip
+
+  bombs:
+    name: Generate ${{ matrix.label }} bomb
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # size = bytes * files^layers (base-1000). files=10, bytes=1000 => 1000 * 10^layers.
+        include:
+          - { label: 1TB, layers: 9,  files: 10, bytes: 1000 }
+          - { label: 1PB, layers: 12, files: 10, bytes: 1000 }
+          - { label: 1EB, layers: 15, files: 10, bytes: 1000 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --release
+      - name: Generate bomb
+        run: |
+          ./target/release/${BIN} -y \
+            -l ${{ matrix.layers }} -f ${{ matrix.files }} -b ${{ matrix.bytes }} \
+            "${BIN}-${{ github.ref_name }}-${{ matrix.label }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bomb-${{ matrix.label }}
+          path: ${{ env.BIN }}-${{ github.ref_name }}-${{ matrix.label }}.zip
+
+  release:
+    name: Publish release
+    needs: [crates-io, build, bombs]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: yottabomb ${{ github.ref_name }}
+          files: dist/*
+          body: |
+            ## Yottabomb ${{ github.ref_name }}
+
+            A fully customizable zip bomb creator written in Rust that can fill any hard drive up easily.
+
+            > This program is intended for educational purposes only. Use it responsibly and at your own risk. No maintainer is responsible for any damage caused by the use of this program.
+
+            ### Install
+
+            You can install this program using the `cargo` package manager, which ships with Rust.
+            If you don't have Rust installed yet, you can install it [here](https://rustup.rs/).
+
+            ```bash
+            cargo install yottabomb
+            ```
+
+            You can also clone the entire repository and build it from source using this command on Unix systems.
+
+            ```bash
+            git clone https://github.com/badluma/yottabomb.git
+            cd yottabomb
+            cargo build --release
+            ```
+
+            Alternatively, you can download a prebuilt binary for your platform from this release page below.
+
+            ### Downloads
+
+            | Platform | Asset |
+            |----------|-------|
+            | Linux (x86_64)   | `yottabomb-${{ github.ref_name }}-x86_64-unknown-linux-gnu.tar.gz` |
+            | Linux (aarch64)  | `yottabomb-${{ github.ref_name }}-aarch64-unknown-linux-gnu.tar.gz` |
+            | macOS (Intel)    | `yottabomb-${{ github.ref_name }}-x86_64-apple-darwin.tar.gz` |
+            | macOS (Apple Silicon) | `yottabomb-${{ github.ref_name }}-aarch64-apple-darwin.tar.gz` |
+            | Windows (x86_64) | `yottabomb-${{ github.ref_name }}-x86_64-pc-windows-msvc.zip` |
+
+            ### Prebuilt bombs
+
+            Tiny `.zip` files whose recursive extraction expands to the listed size. Handle with care.
+
+            | Extracted size | Asset |
+            |----------------|-------|
+            | 1 TB | `yottabomb-${{ github.ref_name }}-1TB.zip` |
+            | 1 PB | `yottabomb-${{ github.ref_name }}-1PB.zip` |
+            | 1 EB | `yottabomb-${{ github.ref_name }}-1EB.zip` |
+
+            > Note that you have to extract the bomb recursively to get the full size.
+
+            See the [README](https://github.com/badluma/yottabomb#readme) for more information on usage etc.
