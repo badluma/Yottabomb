@@ -96,7 +96,11 @@ pub fn write(
     let bomb = compress(Path::new(&outer))?;
     remove_dir_all(&outer)?;
 
-    let out = path.with_extension("zip");
+    // Append ".zip" rather than with_extension: the latter *replaces* the last
+    // dot-segment, mangling dotted dest names (e.g. a "v1.0.0-x" path).
+    let mut out = path.as_os_str().to_owned();
+    out.push(".zip");
+    let out = PathBuf::from(out);
     rename(&bomb, &out)?;
     // ponytail: only removes the working dir if now empty; errors loudly if not.
     remove_dir(path)?;
